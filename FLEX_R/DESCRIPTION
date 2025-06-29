@@ -1,0 +1,18 @@
+Package: FLEX
+Title: FunctionaL Evaluation of eXperimental perturbation (i.e. genome wide knockout) screens 
+Description: A set of tools to explore functional information and bias in genome-wide perturbation data.
+Version: 1.0.0
+Author: Mahfuzur Rahman <rahma118@umn.edu>
+Maintainer: Mahfuzur Rahman <rahma118@umn.edu>
+Depends: R (>= 3.4.3)
+Imports: 
+    org.Hs.eg.db
+Suggests: knitr, rmarkdown
+biocViews:
+LazyData: true
+VignetteBuilder: knitr
+Encoding: UTF-8
+git_url: https://git.bioconductor.org/packages/bioCancer
+License: GPL-3
+Packaged: 2020-02-19 10:00 CST; ubuntu
+RoxygenNote: 7.1.0
