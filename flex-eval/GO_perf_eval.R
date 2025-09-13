@@ -38,6 +38,9 @@ entity.matrix <- as.data.frame(pd_z, stringsAsFactors = FALSE)
 data.AUPRC <- GetAreaUnderPRCurveForEntities_snps(summary.standard = data_GO_BP, data.standard = data.ca, 
 	entity.matrix = entity.matrix,snp2gene=snp2gene_file,st='GO',ncores=n_cores)
 
+# Compute Normalized AUPRC
+data.AUPRC$AUPRC.Norm <- data.AUPRC$diff.AUPRC / (1 + data.AUPRC$diff.AUPRC - data.AUPRC$AUPRC)
+
 # save results to Rdata
 save(data.AUPRC , file = paste0(output_file,'.Rdata'))
 
