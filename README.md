@@ -1,5 +1,3 @@
-# GWAS2Func
-
 The **GWAS2Func** pipeline consists of 4 major modules. The core module of the pipeline is the scripts for generating functional networks from GWAS interaction networks. Prior to running them, Interaction networks need to be generated using [BridGE-Python](https://github.com/csbio/BridGE-Python). There is an evaluation module, which is based on [FLEX](https://github.com/csbio/FLEX_R) method for evaluating functional enrichment of the generated networks. Finally, a modified version of [BIONIC](https://github.com/bowang-lab/BIONIC) (graph attention network-based method) is used to integrate multiple functional networks into one, and also generating latent representations from them.
 All the codes provided here are run on bash in Linux Ubuntu OS.
 
@@ -169,7 +167,63 @@ Parameters:
 4) Number of CPU cores for parallel run; If set to 1 then the computation will not be parallel and it takes longer to compute
 5) *Optional: output file name and path (without extension); Two files will be generated: An Excel file (.xlsx" and a ".Rdata" file with a data frame, storing the GO precision and AUPRC data on each row. If not provided then it is set to "directory/perf-{PR_file}.xlsx" and "directory/perf-{PR_file}.Rdata". For the example comments, the generated files are "dataset1/perf-PR-func_network.xlsx" and "dataset1/perf-PR-func_network.Rdata"
 
- 
+Note: This script stores a processed standard file to reduce running times for consequent runs. If a new snp to gene mapping file is used with the old name it is recommended to remove the internal file.
+
+    $ rm dataset1/snp2gene-dataset1.Rdata
+
+## Applying BIONIC (GAT) on functional networks
+
+BIONIC can be applied on a single functional network or multiple functional networks to extract SNP embeddings. In the case of having multiple functional networks as input, the process is called "integration" and joint SNP embeddings are generated for the union of networks. It is recommended to integrate functional networks with high similarity in their SNP sets, otherwise the networks are disconnected graphs and integration is not useful.
+
+1- Setting up BIONIC
+Users must follow instructions for setting up BIONIC in development mode (Potery is recommended), provided in [Github: BIONIC](https://github.com/bowang-lab/BIONIC/tree/master). This is because we make some changes in the BIONIC's code to adjust it for multi-class prediction.
+First clone the repository:
+
+    $ git clone https://github.com/bowang-lab/BIONIC.git
+
+Then update BIONIC files by executing the modifier's script under the "bionic-updates" directory:
+
+    $ chmod u+x bionic-updates/replace_script.sh
+    $ bionic-updates/replace_script.sh BIONIC
+Next follow the instructions for setting up the BIONIC in [Installing using Poetry (recommended for development)](https://github.com/bowang-lab/BIONIC/tree/master?tab=readme-ov-file#installing-using-poetry-recommended-for-development)
+
+At the end you must be able to see BIONIC's help manual by running:
+
+    $ bionic --help
+
+2- Preprocess input networks and convert them to "edge" format for BIONIC:
+
+    $ Rscript BIONIC-proc/network_edgelist.R dataset1/func_network.txt dataset1/snprsids.csv
+
+Parameters:
+1) Similarity network
+2) SNP rsids file for the dataset
+3) *Optional: output file name and path: If not provided the output file name will be “{input_file without extension}-edg.txt”
+
+This step needs to be repeated for each other similarity network. As for other R scripts, users can use the conda environment "pro-sim-r" for running it.
+
+3- Generate SNP-GO label json file
+There are two scenarios for generating input labels: i) full labels without masking, ii) train-test splits of SNP GO labels (partial masking for evaluation). Both cases can be done using the same script. For full non-masked labels:
+
+    $ Rscript generate_labels.R FLEX-data/dataset1_GO_standard.rda dataset1/snp2gene.csv dataset1/full-labels.json
+
+And for masking:
+
+    $ Rscript generate_labels.R FLEX-data/dataset1_GO_standard.rda dataset1/snp2gene.csv dataset1/split-labels.json 5
+
+The difference is the change in the output file name and an additional number at the end setting the number of cross-validation folds (gene level).
+
+Parameters:
+1) Standard file processed by FLEX for the dataset
+2) SNP to gene mapping csv file
+3) Output file name (a json file)
+4) *Optional: number of splits, default is 1(no masking).
+
+
+
+
+
+
 
 
 
@@ -178,3 +232,4 @@ Parameters:
  
 
    
+
