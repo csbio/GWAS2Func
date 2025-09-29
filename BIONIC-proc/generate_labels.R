@@ -31,9 +31,9 @@ ext_found <- grepl(".json", ignore.case=TRUE, json_file)
 if (ext_found){
         tmp <- unlist(strsplit(json_file,'\\.'))
         if (mask_num==1){
-                json_file <- paste0(paste(tmp[1:length(tmp)-1],collapse='\\.'),'.json')
+                json_file <- paste0(paste(tmp[1:length(tmp)-1],collapse='.'),'.json')
         } else {
-                json_file_tmp <- paste(tmp[1:length(tmp)-1],collapse='\\.')
+                json_file_tmp <- paste(tmp[1:length(tmp)-1],collapse='.')
                 json_file = NaN
         }
 }
@@ -153,4 +153,3 @@ for (split_id in 1:mask_num){
                 write(json_data, file = json_file)
         }
 }
-
