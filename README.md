@@ -298,7 +298,7 @@ Note: For this scripts, some flags do not need additional arguments: -e, -c
 7- Evaluate GO prediction performances
 The generated SNP-GO annotation probabilities in **step 5** are also used to evaluate the prediction power for each GO term (measuring the possibility of using BIONIC embeddings to predict all SNPs annotated for a GO term). The script "BIONIC-proc/GO_perf_eval.R" does this.
 
-    $ BIONIC-proc/GO_perf_eval.R --template dataset1/probs-run{run-id}-test{test-id}-job{job-id}.Rdata jobs:1-5 runs:1-3, tests:1-5 --output dataset1/GO-perf --matrix-standard FLEX-data/matrix-dataset1_GO_standard.rda -e --perm 100
+    $ Rscript BIONIC-proc/GO_perf_eval.R --template dataset1/probs-run{run-id}-test{test-id}-job{job-id}.Rdata jobs:1-5 runs:1-3, tests:1-5 --output dataset1/GO-perf --matrix-standard FLEX-data/matrix-dataset1_GO_standard.rda -e --perm 100
 
 All options and parameters and flags for this script include:
  
