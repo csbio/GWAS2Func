@@ -7,6 +7,7 @@ import sys
 from scipy.stats import median_abs_deviation,variation
 import datetime
 from os import path
+import re
 
 # call by python z_score.py [cosine_file0.pkl] [number of networks] [output file]
 
@@ -16,8 +17,15 @@ input_file = sys.argv[1]
 if input_file == None:
         sys.exit('missing argument: input file not provided')
 
-if not input_file.endswith("0.pkl"):
-	sys.exit('input file must end with 0.pkl')
+# make sure input filename follows the correct naming template
+match = re.search(r"(.*?)(\d+)\.pkl$", input_file)
+if match:
+	rand_id = int(match.group(2))
+	sub_network_file = match.group(1)
+else:
+	sys.exit('input file must end with r.pkl, with r being the random id number ')
+#if not input_file.endswith("0.pkl"):
+#	sys.exit('input file must end with 0.pkl')
 
 n = int(sys.argv[2])
 
@@ -32,7 +40,7 @@ if not path.exists(input_file):
 
 
 real_network_file = input_file
-rand_id = 0
+#rand_id = 0
 # Load real scores
 real_file = open(real_network_file,'rb')
 real_data = pickle.load(real_file)
@@ -51,7 +59,8 @@ for r in range(1,n+1):
 		continue
 	nums_net = nums_net + 1 
 	# Create file name
-	network_name = real_network_file[:-5] + f"{r}.pkl"
+	#network_name = real_network_file[:-5] + f"{r}.pkl"
+	network_name = sub_network_file + f"{r}.pkl"
 	network_file = open(network_name,'rb')
 	network_data = pickle.load(network_file)
 	network_file.close()
@@ -65,10 +74,11 @@ mean_scores = mean_scores / nums_net
 sd_scores = np.zeros(real_scores.shape)
 
 for r in range(1,n+1):
-	if (rand_id != 0) and (r == rand_id): 
+	if (rand_id != 0) and (r == rand_id):
 		continue
 	# Create file name
-	network_name = real_network_file[:-5] + f"{r}.pkl"
+	#network_name = real_network_file[:-5] + f"{r}.pkl"
+	network_name = sub_network_file + f"{r}.pkl"
 	network_file = open(network_name,'rb')
 	network_data = pickle.load(network_file)
 	network_file.close()
