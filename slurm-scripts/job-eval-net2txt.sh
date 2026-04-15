@@ -12,4 +12,4 @@ source setup.sh
 
 echo $SLURM_ARRAY_TASK_ID
 
-python r-convert/network2txt.py data2/func_network$SLURM_ARRAY_TASK_ID.pkl data2/snprsids.csv data2/func_network$SLURM_ARRAY_TASK_ID.txt
+python r-convert/network2txt.py dataset1/func_network$SLURM_ARRAY_TASK_ID.pkl dataset1/snprsids.csv dataset1/func_network$SLURM_ARRAY_TASK_ID.txt

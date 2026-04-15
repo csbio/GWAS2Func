@@ -9,4 +9,4 @@ cd /path/to/project
 
 source activate pro-sim-r-test
 
-Rscript flex-eval/convert_standard.R data2/snp2gene.csv FLEX-data/IPDGC_GO_standard.rda
+Rscript flex-eval/convert_standard.R dataset1/snp2gene.csv FLEX-data/dataset1_GO_standard.rda
