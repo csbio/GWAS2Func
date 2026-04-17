@@ -31,6 +31,8 @@ In summary, users can use the following procedure to generate interaction networ
     -- gwas_subset.bim
     -- gwas_subset.fam  
 
+The three first files are reference data and can be found under `refdata/`, but users can also use their own reference data. The other files are GWAS data files in PLINK format.
+
 4- Activate Conda envrionment and run BridGE-Python's preprocess step:
 
     $ conda activate pro-sim
@@ -42,6 +44,12 @@ Note: All the commands from here must be run in the main directory of repository
 5- Run data processing step:
 
     $ python bridge.py --projectDir=data --job=DataProcess --plinkFile=gwas_data_final --geneAnnotation=glist-hg38 --genesets=c2.cp.v7.1
+
+Note: if user is only running Python-BridGE for computing genetic interaction networks as input for this pipeline, they can run the faster version of this module which skips processing data needed for later stages of Python-BridGE:
+
+    $ python bridge_fast.py --projectDir=data --job=DataProcess --plinkFile=gwas_data_final --geneAnnotation=glist-hg38 --genesets=c2.cp.v7.1
+
+ 
 
 6- Compute interaction networks for real phenotype data (R=0) and randomized phenotype data (R=1..20). The minimum recommended number of random networks is 20.
 
@@ -57,13 +65,94 @@ It is highly recommended to run step 6 (computing interaction networks) on high 
 
 The interaction files are stored in "data/intermediate/" directory based on the command above.
 
+### Running faster distributed version of BridGE-Python for computing interaction networks
+
+Users can run a faster distributed version of BridGE-Python, while handling larger datasets. This method works best for cloud environments with access to multiple computation nodes. The code files of this modified version are provided in this repository, namely `bridge_fast.py` and `corefuns/matrix_operations_par_fast.py`. In this approach, the task of computing interaction network for each disease model is first split between multiple computation nodes, in addition to the previous multi-threading of the previous version, to make the faster computation achievable.
+
+There are three steps for computing genetic interaction networks in this mode:
+
+ 1. Computing distributed pairwise genetic interaction scores for each disease model and each networks
+ 2. Running `CollectNodes` job to aggregate results of distributed genetic interaction computation runs for each network and each disease model
+ 3. Running `ComputeInteraction` step with combined disease model to combine the three disease models (RR,DD,RD) into one combined network
+
+#### Computing distributed pairwise genetic interaction scores
+
+For each disease model (for example RR here) and each real or random networks (here we show the example for real i=0), the job of computing pairwise genetic interaction scores between SNPs is divided into 10 smaller jobs.
+
+Each of these smaller jobs are run with:
+
+    $ python bridge_fast.py --projectDir=data --job=ComputeInteraction --model=RR --nWorker=10 --i=0 --node=$n
+
+Note that $n is the node id (distributed jobs id) that goes from 0-9 since the job is split into 10 smaller jobs. `--nWorker=10` also indicates that the smaller job is internally split between 10 cpu cores for parallelization and faster computation.
+After the above command for `--node=0` to `--node=9` is run, the following files are generated and stored in `data/intermediate` directory:
+
+ - ssM_mhygessi_RR_R0_node0.pkl
+ - ...
+ - ssM_mhygessi_RR_R0_node9.pkl
+
+#### Aggregating distributed job results for disease model
+In this step, we need to aggregate the results from the previous step. Here the command for running this step for the real network (`i=0`)  and `RR` disease model the following: 
+
+    $ python bridge_fast.py --projectDir=data --job=CollectNodes --model=RR --i=0
+
+After running this step the following file is generated and stored in `data/intermediate` directory:
+
+- ssM_mhygessi_RR_R0.pkl
+
+#### Combining interaction networks with different disease models into one combined interaction network
+The original version of BridGE computes a combined interaction network in a single run, in which three interaction networks with different disease models are computed sequentially in a single run. This approach makes it slow. In this fast version, interaction networks for the different disease models are generated in the previous two steps, and here we combine them. This runtime of this step is very short. The combined network is computed with the following command:
+
+    python bridge_fast.py --projectDir=data --job=ComputeInteraction --model=combined --nWorker=10 --i=0
+
+Note: The commands provided in the previous two steps are only for the real phenotypes and one disease model. Prior to running this step the interaction networks for `DD` and `RD` disease models must be computed in addition to the `RR` interaction network.
+
+After running this step the following file is generated and stored in `data/intermediate` directory:
+
+- ssM_mhygessi_combined_R0.pkl
+
+#### SLURM job scripts
+
+All the commands and steps instructed above are provided in the format of SLURM job scripts, which is a common job scheduler for HPC and distributed computing environments. Users are encouraged to use this job scripts which are under `slurm-scripts/` directory in this repository. Prior to running the scripts, users need to modify some lines in those scripts:
+
+- The path to the code directory must be set in `cd /path/to/project`
+- The following lines must be modified based on the available computation resources:
+
+        #SBATCH --time=04:00:00
+        #SBATCH --ntasks=10
+        #SBATCH --mem=200g
+        #SBATCH --tmp=10g
+        
+	The default values are the suggested values.
+
+Genetic interaction networks for `combined` disease model must be generated for real and random phenotypes (20 sets of random phenotypes are suggested, but the minimum is 10) needed for the next steps (generating GWAS functional networks). To this the job scripts must be run in the following order:
+
+1- Compute 630 distributed partitions of interaction networks for the three base disease models (`RR,RD,DD`) and 21 phenotype stets (1 real and 20 randoms), each with 10 distributed jobs.
+
+    $ sbatch --array=0-629 slurm-scripts/job-int-dist.sh
+
+2- Aggregate the results from the previous steps for each combination of phenotype set and disease model. This can be also done with array ids
+
+    $ sbatch --array=0-62 slurm-scripts/job-int-collect.sh
+
+3- Computed the combined interaction network for each real and random phenotype sets (indicated by network id `i` in python commands)
+
+    $ sbatch --array=0-20 slurm-scripts/job-int-combine.sh
+
+After these steps, the following files are generated and stored in `data/intermediate` directory:
+
+ - ssM_mhygessi_combined_R0.pkl
+ - ...
+ - ssM_mhygessi_combined_R20.pkl
+
+
+
 ## Generating GWAS functional networks
 Prior to running codes here, we move all the interaction files to a newly created directory for the ease of use and separation of the data generated by GWAS2Func and the data generated by BridGE-Python:
 
     $ mkdir dataset1
     $ mv data/intermediate/ssM_mhygessi_combined_R*.pkl dataset1/ 
 
-**Note:** All the scripts here can be run on the same Conda envrionment as the previous step ("pro-sim" built from "environment.yml" file).
+**Note:** All the scripts here can be run on the same Conda envrionment as the previous step ("pro-sim" built from `environment.yml` file).
 
 There are two steps to generate functional networks from genetic interaction networks (real and random):
 
@@ -71,44 +160,65 @@ There are two steps to generate functional networks from genetic interaction net
 
     $ python similarity-scripts/cosine_similarity.py dataset1/ssM_mhygessi_combined_R$i.pkl dataset1/cosine_sim$i.pkl
 
-Here "$i" is a placeholder for the network id. Users need to run the provided command for i=0,1,..,20(number of random networks in this example) to generate 21 cosine similarity networks (1 real + 20 random). The random cosine similarity networks are used to generate a null distribution for normalizing similarity scores.
+Here `$i` is a placeholder for the network id. Users need to run the provided command for i=0,1,..,20(number of random networks in this example) to generate 21 cosine similarity networks (1 real + 20 random). The random cosine similarity networks are used to generate a null distribution for normalizing similarity scores.
 
-**Note:** Users can choose any names for the generated cosine networks (the second argument of the script), but it must ends to "$i.pkl" in which $i is the network id number. This is because the script introduced in the next step uses this format to load all random cosine similarity networks.
+**Note:** Users can choose any names for the generated cosine networks (the second argument of the script), but it must ends to `$i.pkl` in which $i is the network id number. This is because the script introduced in the next step uses this format to load all random cosine similarity networks.
 
 2- Computing profile similarity scores (normalized cosine scores) and generate functional network:
 
     $ python similarity-scripts/z_score.py dataset1/cosine_sim0.pkl 20 dataset1/func_network.pkl
 
-The "similarity-scripts/z_score.py" script takes 3 arguments as input. The first argument is path to the real cosine similarity scores with network id=0. The second argument is the number of random cosine similarity networks. The third and final argument is the filename and path for the output.
+The `similarity-scripts/z_score.py` script takes 3 arguments as input. The first argument is path to the cosine similarity scores with network id=0 (real phenotypes). The second argument is the number of random cosine similarity networks. The third and final argument is the filename and path for the output.
+
+For the evaluation purposes, users can generate functional similarity networks for the cosine scores resulting from the random phenotypes. This can be done by providing cosine similarity network file of a random network, for example:
+
+    $ python similarity-scripts/z_score.py dataset1/cosine_sim1.pkl 20 dataset1/func_network_rand1.pkl
+
+#### SLURM job scripts for computing functional networks
+Cosine similarity networks can be computed in a job array using the job script in `slurm-scripts/job-sim-cosine.sh`. For example:
+
+    $ sbatch --array=0-20 slurm-scripts/job-sim-cosine.sh
+    
+And then the functional profile similarity network is computed with `slurm-scripts/job-sim-funcNet.sh`
+
+    $ sbatch --array=0 slurm-scripts/job-sim-funcNet.sh
+
+
 
 ## Evaluating GWAS functional networks using FLEX
 
 FLEX pipeline is written in R programming language. It does not support Python Pickle (.pkl) files. For this we need to convert the functional network and some complementary info to .csv and .txt files.
 1- Convert SNP ids data to a CSV file:
 
-    $ source acticate pro-sim
+    $ source activate pro-sim
     $ python r-convert/get_rsid.py data/intermediate/SNPdataAD.pkl dataset1/snprsids.csv 
 
-The first parameter is path to SNP data file generated by Python-BridGE. The second parameter is a chosen  name and path for the output file.
+The first parameter is path to SNP data file generated by Python-BridGE. The second parameter is a chosen  name and path for the output file. A SLURM job script for this step is available in `slurm-scripts/job-eval-snprsids.sh` 
 
 2- Convert SNP to gene mapping data to a CSV file:
 
     $ python r-convert/snp2gene.py data/intermediate/snpgenemapping_50kb.pkl dataset1/snp2gene.csv
     
-The first parameter is path to the SNP-to-gene mapping file generated by Python-BridGE. The second parameter is a chosen  name and path for the output file.
+The first parameter is path to the SNP-to-gene mapping file generated by Python-BridGE. The second parameter is a chosen  name and path for the output file. A SLURM job script for this step is available in `slurm-scripts/job-eval-snp2gene.sh` 
 
 3- Convert functional network to text file:
  
 
     $ python r-convert/network2txt.py dataset1/func_network.pkl dataset1/snprsids.csv dataset1/func_network.txt
 
-The first parameter is path to the functional network pickle file generated in the previous module. The second parameter is the snp-rsids CSV file (step 1 of the current module). The third parameter is a chosen file path for the output file and is optional; if not provided it is set to input file but with .txt file extension instead of .pkl.
+The first parameter is path to the functional network pickle file generated in the previous module. The second parameter is the snp-rsids CSV file (step 1 of the current module). The third parameter is a chosen file path for the output file and is optional; if not provided it is set to input file but with .txt file extension instead of .pkl. A sample SLURM job script for this step is available in `slurm-scripts/job-eval-net2txt.sh` , and the job id must be provided to it to indicate which real or random functional network is converted to text file.
 
 4- Set up R-4.3.0 Conda environment for FLEX:
 
     $ conda deactivate # decativate pyton env
     $ conda env create -f environment-R.yml
     $ source activate pro-sim-r
+
+To make sure FLEX is ready to run and all the prerequisites are satisfied, the following R script can be used:
+
+    $ Rscript flex-eval/check_FLEX.R
+
+Running this script may take several minutes.
 
 5- Convert the FLEX Gene Ontology (GO) standard from gene level to SNP level
 
@@ -121,6 +231,8 @@ Parameters:
 1) SNP to gene mapping file generated in step 2 of this module
 2) The output file for storing the processed data
 
+A sample SLURM job script for this step is available in `slurm-scripts/job-eval-standard.sh` 
+
 6- Process similarity network and generate precision-recall data
 
     $ Rscript flex-eval/process_PR.R dataset1/func_network.txt FLEX-data/dataset1_GO_standard.rda
@@ -128,7 +240,9 @@ Parameters:
 Parameters:
 1) Path to the similarity network with .txt format (generated in step 3 of this module)
 2) Path to the converted standard (generated in step 5 of this module)
-3) *Optional: Output file name and path, if left empty it will be set to "directory/PR-{input_file}.Rdata", for example here it will be set to "dataset1/PR-func_network.Rdata"
+3) *Optional: Output file name and path, if left empty it will be set to `directory/PR-{input_file}.Rdata`, for example here it will be set to `dataset1/PR-func_network.Rdata`
+
+A sample SLURM job script for this step is available in `slurm-scripts/job-eval-PR.sh` 
 
 7- Generate Precision-Recall (PR) curve plot in pdf format
 
@@ -136,17 +250,19 @@ Parameters:
 
 Parameters:
 1) For each network a legend text and path to the processed file (generated in step 6 of this module) is given (separated by a space), for example if two PR curves need to be generated in the same plot for dataset1 and dataset2:
-"dataset1:dataset1/PR-func_network.Rdata dataset2:dataset2/PR-func_network.Rdata"
-2) Output file name and path without extension: 2 files will be generated, a pdf file with name "{output_file}.pdf" and an R data file with name "{output_file}.Rdata". 
+`dataset1:dataset1/PR-func_network.Rdata dataset2:dataset2/PR-func_network.Rdata`
+2) Output file name and path without extension: 2 files will be generated, a pdf file with name `{output_file}.pdf` and an R data file with name `{output_file}.Rdata`. 
+
+A sample SLURM job script for this step is available in `slurm-scripts/job-eval-plotPR.sh` 
 
 8- Process PR data and generate data on contribution of each GO term
 
     $ Rscript flex-eval/process_contribution.R dataset1/PR-func_network.Rdata
 
 Parameters:
-1) Processed PR data for a dataset (output of step 7)
-2) *Optional: minimum precision cutoff (=minimum precision level to check for the contributions). Needs to follow the format "--min-cutoff=cutoff_number" if provided, default = 0.05.
-3) *Optional: Output file name and path, if left empty it will be set to "directory/cont-{input_file}".
+1) Processed PR data for a dataset (output of step 6)
+2) *Optional: minimum precision cutoff (=minimum precision level to check for the contributions). Needs to follow the format `--min-cutoff=cutoff_number` if provided. default = 0.05.
+3) *Optional: Output file name and path, if left empty it will be set to `directory/cont-{input_file}`.
 
 9- Generate contribution structure plot
 
@@ -156,18 +272,20 @@ Parameters:
 1) Processed contribution data file (output of step 8)
 2) output file name without extension; A pdf file will be saved
 
+For steps 8-9 a SLURM job script is provided in `slurm-scripts/job-eval-contribution.sh`.
+
 10- Generate the performance table that contains performance details of all GO terms
 
     $ Rscript flex-eval/GO_perf_eval.R dataset1/PR-func_network.Rdata FLEX-data/dataset1_GO_standard.rda dataset1/snp2gene.csv 4 
 
 Parameters:
-1) Processed PR data for a dataset (output of step 7)
+1) Processed PR data for a dataset (output of step 6)
 2) Path to the generated standard for this dataset  (generated in step 5 of this module)
 3) SNP to gene mapping file generated in step 2 of this module
 4) Number of CPU cores for parallel run; If set to 1 then the computation will not be parallel and it takes longer to compute
-5) *Optional: output file name and path (without extension); Two files will be generated: An Excel file (.xlsx" and a ".Rdata" file with a data frame, storing the GO precision and AUPRC data on each row. If not provided then it is set to "directory/perf-{PR_file}.xlsx" and "directory/perf-{PR_file}.Rdata". For the example comments, the generated files are "dataset1/perf-PR-func_network.xlsx" and "dataset1/perf-PR-func_network.Rdata"
+5) *Optional: output file name and path (without extension); Two files will be generated: An Excel file (`.xlsx` and a `.Rdata` file with a data frame, storing the GO precision and AUPRC data on each row. If not provided then it is set to `directory/perf-{PR_file}.xlsx` and `directory/perf-{PR_file}.Rdata`. For the example command, the generated files are `dataset1/perf-PR-func_network.xlsx` and `dataset1/perf-PR-func_network.Rdata`
 
-Note: This script stores a processed standard file to reduce running times for consequent runs. If a new snp to gene mapping file is used with the old name it is recommended to remove the internal file.
+Note: This script stores a processed standard file to reduce running times for consequent runs. If a new SNP to gene mapping file is used with the old name it is required to remove the internal file.
 
     $ rm dataset1/snp2gene-dataset1.Rdata
 
@@ -185,7 +303,28 @@ Then update BIONIC files by executing the modifier's script under the "bionic-up
 
     $ chmod u+x bionic-updates/replace_script.sh
     $ bionic-updates/replace_script.sh BIONIC
-Next follow the instructions for setting up the BIONIC in [Installing using Poetry (recommended for development)](https://github.com/bowang-lab/BIONIC/tree/master?tab=readme-ov-file#installing-using-poetry-recommended-for-development)
+Next, follow the instructions provided below for setting up the BIONIC in (or directly follow the instructions in [Installing using Poetry (recommended for development)](https://github.com/bowang-lab/BIONIC/tree/master?tab=readme-ov-file#installing-using-poetry-recommended-for-development).
+
+Create a conda environment with Python3.8
+
+    $ conda create -n bionic-env python=3.8
+
+Activate the environment and install Poetry:
+
+    $ source activate bionic-env
+    $ pip install -U pip setuptools
+    $ pip install poetry
+
+Here we show the installation with `cu111` CUDA version, users need to adjust that based on their available CUDA or CPU resources.
+
+    $ pip install torch==1.9.0+cu111 -f https://download.pytorch.org/whl/torch_stable.html
+    $ pip install torch-scatter==2.0.8 torch-sparse==0.6.11 torch-cluster==1.5.9 -f https://pytorch-geometric.com/whl/torch-1.9.0+cu111.html
+    $ pip install torch-geometric==1.7.2
+
+After this we can go to the BIONIC directory (cloned it earlier and called the script to change the codes) and build the project using Poetry:
+
+    $ cd BIONIC
+    $ poetry install
 
 At the end you must be able to see BIONIC's help manual by running:
 
@@ -298,7 +437,7 @@ Note: For this scripts, some flags do not need additional arguments: -e, -c
 7- Evaluate GO prediction performances
 The generated SNP-GO annotation probabilities in **step 5** are also used to evaluate the prediction power for each GO term (measuring the possibility of using BIONIC embeddings to predict all SNPs annotated for a GO term). The script "BIONIC-proc/GO_perf_eval.R" does this.
 
-    $ Rscript BIONIC-proc/GO_perf_eval.R --template dataset1/probs-run{run-id}-test{test-id}-job{job-id}.Rdata jobs:1-5 runs:1-3, tests:1-5 --output dataset1/GO-perf --matrix-standard FLEX-data/matrix-dataset1_GO_standard.rda -e --perm 100
+    $ BIONIC-proc/GO_perf_eval.R --template dataset1/probs-run{run-id}-test{test-id}-job{job-id}.Rdata jobs:1-5 runs:1-3, tests:1-5 --output dataset1/GO-perf --matrix-standard FLEX-data/matrix-dataset1_GO_standard.rda -e --perm 100
 
 All options and parameters and flags for this script include:
  
@@ -310,4 +449,9 @@ All options and parameters and flags for this script include:
  - -s, --matrix-standard: file path to the standard matrix (a .Rdata file). This is required for this script.
  - -p, --perm: if enabled, the script runs a permutation analysis and computes empirical p-values to the results.
 
+ 
+
+ 
+
+   
 
