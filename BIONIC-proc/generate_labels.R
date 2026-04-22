@@ -19,7 +19,7 @@ snp2gene_file = args[2]
 json_file = args[3]
 
 if (length(args) > 3){
-        mask_num = args[4]        
+        mask_num = as.numeric(args[4])        
 } else {
         mask_num = 1
 }

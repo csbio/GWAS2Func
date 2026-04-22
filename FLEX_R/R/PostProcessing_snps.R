@@ -137,7 +137,7 @@ GetContributionOfEntitiesAtCertainTP_snps <- function (entity.matrix, top.number
 #' 
 #' @export
 #'   
-GetAreaUnderPRCurveForEntities_snps <- function (summary.standard, data.standard, entity.matrix,snp2gene,st){
+GetAreaUnderPRCurveForEntities_snps <- function (summary.standard, data.standard, entity.matrix,snp2gene,st,ncores=n_cores){
   
   tmp <- strsplit(snp2gene,".csv")
   summary_data_file <- paste(tmp[[1]],'-',st,'.Rdata',sep='')
@@ -231,7 +231,7 @@ GetAreaUnderPRCurveForEntities_snps <- function (summary.standard, data.standard
   #pb <- txtProgressBar(style = 3) # Progress bar
   library(foreach)
   library(doParallel)
-  registerDoParallel(cores = 20,outfile="")
+  registerDoParallel(cores = ncores,outfile="")
   #for (i in matched.ind){ # 2742 complexes
   print(paste0("starting parallel loop: ",snp2gene))
   loop_results <- foreach(k=1:length(matched.ind),.combine = 'list', .multicombine = TRUE) %dopar% {
@@ -312,8 +312,8 @@ GetAreaUnderPRCurveForEntities_snps <- function (summary.standard, data.standard
   }
   stopImplicitCluster()
   #close(pb)
-  print(paste0("parallel loop done: ",snp2gene))
-  save(loop_results,file=paste0("debug-post-processing-",d,".Rdata"))
+  #print(paste0("parallel loop done: ",snp2gene))
+  #save(loop_results,file=paste0("debug-post-processing-",d,".Rdata"))
   #AUC.values <- as.numeric(unlist(loop_results$AUC))
   tmp <- as.numeric(unlist(lapply(loop_results, function(l) unlist(l))))
   AUC.values <- tmp[seq(1, length(tmp), by = 3 )]

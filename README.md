@@ -285,6 +285,8 @@ Parameters:
 4) Number of CPU cores for parallel run; If set to 1 then the computation will not be parallel and it takes longer to compute
 5) *Optional: output file name and path (without extension); Two files will be generated: An Excel file (`.xlsx` and a `.Rdata` file with a data frame, storing the GO precision and AUPRC data on each row. If not provided then it is set to `directory/perf-{PR_file}.xlsx` and `directory/perf-{PR_file}.Rdata`. For the example command, the generated files are `dataset1/perf-PR-func_network.xlsx` and `dataset1/perf-PR-func_network.Rdata`
 
+A sample SLURM job script for this step is available in `slurm-scripts/job-eval-GOperf.sh`
+
 Note: This script stores a processed standard file to reduce running times for consequent runs. If a new SNP to gene mapping file is used with the old name it is required to remove the internal file.
 
     $ rm dataset1/snp2gene-dataset1.Rdata
@@ -337,20 +339,20 @@ At the end you must be able to see BIONIC's help manual by running:
 Parameters:
 1) Similarity network
 2) SNP rsids file for the dataset
-3) *Optional: output file name and path: If not provided the output file name will be “{input_file without extension}-edg.txt”
+3) *Optional: output file name and path: If not provided the output file name will be `{input_file without extension}-edg.txt`
 
-This step needs to be repeated for each other similarity network. As for other R scripts, users can use the conda environment "pro-sim-r" for running it.
+This step needs to be repeated for each other similarity network. As for other R scripts, users can use the conda environment `pro-sim-r` for running it.
 
 3- Generate SNP-GO label json file
 There are two scenarios for generating input labels: i) full labels without masking, ii) train-test splits of SNP GO labels (partial masking for evaluation). Both cases can be done using the same script. For full non-masked labels:
 
     $ Rscript BIONIC-proc/generate_labels.R FLEX-data/dataset1_GO_standard.rda dataset1/snp2gene.csv dataset1/full-labels.json
 
-And for masking:
+And for masking (train-test split):
 
-    $ Rscript generate_labels.R FLEX-data/dataset1_GO_standard.rda dataset1/snp2gene.csv dataset1/masked-labels.json 5
+    $ Rscript BIONIC-proc/generate_labels.R FLEX-data/dataset1_GO_standard.rda dataset1/snp2gene.csv dataset1/masked-labels.json 5
 
-The difference is the change in the output file name and an additional number at the end setting the number of cross-validation folds (gene level). Also a test file is generated for each test split (named "{output file name without .json and split id}-testVector-{split id}.Rdata", "dataset1/masked-labels-testVector-1.Rdata" to "dataset1/masked-labels-testVector-5.Rdata" for the above command) which is used in the later evaluation steps.
+The difference is the change in the output file name and an additional number at the end setting the number of cross-validation folds (gene level). Also a test file is generated for each test split (named `{output file name without .json and split id}-testVector-{split id}.Rdata`, `dataset1/masked-labels-testVector-1.Rdata` to `dataset1/masked-labels-testVector-5.Rdata` for the above command) which is used in the later evaluation steps.
 
 Parameters:
 1) Standard file processed by FLEX for the dataset
@@ -358,7 +360,9 @@ Parameters:
 3) Output file name (a json file)
 4) *Optional: number of splits, default is 1(no masking).
 
-Note: This steps generates a new file with the name "{directory with data standard file}/matrix-{data standard file}" ( "FLEX-data/matrix-dataset1_GO_standard.rda" for the example provided above), that is used for evaluation of the generated embeddings in the later steps. The file is generated only once for each provided data standard file, so if the standard file is changed users must manually remove it so that the script is forced to regenerate it with the updated standard.
+Note: This steps generates a new file with the name `{directory with data standard file}/matrix-{data standard file}` ( `FLEX-data/matrix-dataset1_GO_standard.rda` for the example provided above), that is used for evaluation of the generated embeddings in the later steps. The file is generated only once for each provided data standard file, so if the standard file is changed users must manually remove it so that the script is forced to regenerate it with the updated standard.
+
+The examples of the SLURM scripts used to run this step is provided in the two files, `slurm-scripts/job-bionic-maskedlables.sh` and `slurm-scripts/job-bionic-fulllables.sh`
 
 4- Edit the BIONIC config file and run
 A template for BIONIC config file is provided in [config-template.json](https://github.com/hajia018/GWAS2Func/blob/main/BIONIC-proc/config-template.json). Users must add the file paths of the generated edge files for each dataset (generated at step 2) under the "**net_names**" field, and label files generated at step 3 under "**label_names**". If SNPs of multiple datasets are identical, only one label file must be provided. For evaluation, BIONIC must be run for each of the CV labels generated in the previous step, so it is recommended to use a naming format for the output file that reflect the input label file.
@@ -448,10 +452,4 @@ All options and parameters and flags for this script include:
  - -e, --excel: flag for generating an excel file of the results. The file path is "{output base}-summary.xlsx"
  - -s, --matrix-standard: file path to the standard matrix (a .Rdata file). This is required for this script.
  - -p, --perm: if enabled, the script runs a permutation analysis and computes empirical p-values to the results.
-
- 
-
- 
-
-   
 
