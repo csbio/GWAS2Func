@@ -7,6 +7,6 @@
 #SBATCH --mail-user=user@email
 cd /path/to/project
 
-source activate pro-sim-r-test
+source activate pro-sim-r
 
 Rscript flex-eval/convert_standard.R dataset1/snp2gene.csv FLEX-data/dataset1_GO_standard.rda

@@ -7,7 +7,7 @@
 #SBATCH --mail-user=user@email
 cd /path/to/project
 
-source activate pro-sim-test
+source activate pro-sim
 source setup.sh
 
 python r-convert/get_rsid.py data/intermediate/SNPdataAD.pkl data2/snprsids.csv

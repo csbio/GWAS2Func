@@ -7,7 +7,7 @@
 #SBATCH --mail-user=user@email
 cd /path/to/project
 
-source activate pro-sim-r-test
+source activate pro-sim-r
 
 echo $SLURM_ARRAY_TASK_ID
 

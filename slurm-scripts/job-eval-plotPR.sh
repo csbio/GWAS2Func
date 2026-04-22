@@ -7,7 +7,7 @@
 #SBATCH --mail-user=user@email
 cd /path/to/project
 
-source activate pro-sim-r-test
+source activate pro-sim-r
 
 
 Rscript flex-eval/plot_PR.R dataset1:dataset1/PR-func_network0.Rdata dataset1/flex-PR
