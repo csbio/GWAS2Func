@@ -13,5 +13,5 @@ module load cuda
 module load cuda-sdk
 
 
-filename="bionic-config${SLURM_ARRAY_TASK_ID}.json"
+filename="bionic-configs/bionic-config${SLURM_ARRAY_TASK_ID}.json"
 bionic $filename
