@@ -52,9 +52,9 @@ class Trainer:
             self.labels,
             self.label_masks,
             self.class_names,
-            self.gene_maps,
-            self.gene_map_masks,
-            self.gene_map_names,
+            #self.gene_maps,
+            #self.gene_map_masks,
+            #self.gene_map_names,
         ) = self._preprocess_inputs()
         self.train_loaders = self._make_train_loaders()
         self.inference_loaders = self._make_inference_loaders()
@@ -88,7 +88,7 @@ class Trainer:
         preprocessor = Preprocessor(
             self.params.net_names,
             label_names=self.params.label_names,
-            gene_mappings = self.params.gene_mappings,
+            #gene_mappings = self.params.gene_mappings,
             delimiter=self.params.delimiter,
             svd_dim=self.params.svd_dim,
         )

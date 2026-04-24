@@ -1,0 +1,27 @@
+{
+  "net_names": [
+    "dataset1/func_network0-edg.txt"
+  ],
+  "label_names": [
+    "dataset1/masked-labels-split-5.json"
+  ],
+  "out_name": "dataset1/bionic-embs5",
+  "epochs": 200,
+  "batch_size": 1000,
+  "neighbor_sample_size": 6,
+  "learning_rate": 0.0001,
+  "gat_shapes": {
+    "dimension": 64,
+    "n_heads": 10,
+    "n_layers": 2
+  },
+  "embedding_size": 96,
+  "lambda": 0.8,
+  "save_model": true,
+  "sample_size": 0,
+  "pos_weight_sc": 1,
+  "mse_factor": -1,
+  "use_tensorboard": false,
+  "plot_loss": true,
+  "model_parallel": true
+}
