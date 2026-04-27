@@ -379,6 +379,8 @@ Here "$config_file" must be replaced by the path to the config file. Be careful 
 
 Depending on the parameters used in the config file, multiple files can be generated, but the pipeline use the embeddings file in .tsv format set in the **"out_name"**. 
 
+Examples of the BIONIC config files are provided in `bionic-configs/`, and the SLURM job script samples are provided for running BIONIC on with the partial labels (masked some labels) in `slurm-scripts/job-bionic-runSplit.sh` and for running with full labels in `slurm-scripts/job-bionic-runFull.sh`.
+
 
 5- Parse BIONIC-generated embeddings to generate SNP to GO annotation probabilities
 
