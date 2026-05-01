@@ -251,7 +251,12 @@ agg_df <- df %>%
 		sd_AUPRC_fold = sd(AUPRCFold,na.rm = TRUE),
 		size=mean(size),
 		TestRatio = mean(TestRatio),
-		p_value = t.test(AUPRCNorm, mu = 0, alternative = "greater", na.rm = TRUE)$p.value,
+		#p_value = t.test(AUPRCNorm, mu = 0, alternative = "greater", na.rm = TRUE)$p.value,
+		p_value = if(sum(!is.na(AUPRCNorm)) >= 2) {
+                		t.test(AUPRCNorm, mu = 0, alternative = "greater")$p.value 
+              		} else { 
+                		NA_real_ 
+              		},
 		,.groups = 'drop')
 
 # best performance for each GO term
@@ -299,7 +304,7 @@ agg_df$emp.pval <- agg_df2$emp.pval
 
 # adjust for multiple-testing
 agg_df <- agg_df %>%
-    mutate(adjusted_pv = p.adjust(p_value, method = "holm")) %>%
+    mutate(adjusted_pv = p.adjust(p_value, method = "fdr")) %>%
     ungroup()
 
 ## writing the results into files
