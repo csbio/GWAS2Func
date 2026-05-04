@@ -40,7 +40,9 @@ tmp <- GenerateDataForPerfCurve(value.predicted = pd_z$predicted, value.true = p
 precision_cutoffs <- c(tmp$y[length(tmp$y)], seq(min_cutoff, max(tmp$y), length = 8))
 # Avoid drop in precision_cutoffs
 neg_dif <- which(precision_cutoffs-precision_cutoffs[1]<0)
-precision_cutoffs <- precision_cutoffs[-neg_dif]
+if (length(neg_dif) > 0 ){
+	precision_cutoffs <- precision_cutoffs[-neg_dif]
+}
 precision_cutoffs <- round(precision_cutoffs, 3)
 precision_cutoffs <- unique(precision_cutoffs)
 
