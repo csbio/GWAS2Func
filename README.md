@@ -331,6 +331,9 @@ After this we can go to the BIONIC directory (cloned it earlier and called the s
 At the end you must be able to see BIONIC's help manual by running:
 
     $ bionic --help
+**Troubleshoot:** It is possible that installing Poetry in the same virtual environment as the BIONIC causing some version conflicts. In that case users must [install Poetry locally with the official installer](https://python-poetry.org/docs/#installing-with-the-official-installer) and also disable the `virtualenv.create `property in Poetry by
+
+    $ poetry config virtualenvs.create false
 
 2- Preprocess input networks and convert them to "edge" format for BIONIC:
 
