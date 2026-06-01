@@ -66,8 +66,11 @@ MakeCoAnnotationFromSNPSymbols <- function(data_standard, overlap_length = 1,snp
     }
   }
 
+  all_genes_in_std <- ls(gene_id_map)
   ### load snps
   snp2gene <- read.csv(file = snp_to_gene,sep=',')
+  ### only keeping SNPs mapped to at least one gene in the original standard
+  snp2gene <- snp2gene[snp2gene$gene %in% all_genes_in_std,] 
   tmp <- sapply(snp2gene, as.character)
   ### create snp to gene hash
   snp_id_map <- new.env()
@@ -79,7 +82,7 @@ MakeCoAnnotationFromSNPSymbols <- function(data_standard, overlap_length = 1,snp
              snp_id_map[[rs]] <- c(snp_id_map[[rs]], g))
   }
 
-  all_genes_in_std <- ls(gene_id_map)
+  #all_genes_in_std <- ls(gene_id_map)
   entity_list_of_genes <- get_hash(all_genes_in_std, gene_id_map)
 
   all_snps_in_std <- ls(snp_id_map)
